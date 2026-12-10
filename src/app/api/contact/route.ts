@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     const { name, email, message, elapsed, honeypot } = await req.json()
 
   // Gibberish-Bot-Erkennung (kurze Zufallsstrings) — silent success wie Honeypot
-  if (isGibberish(message) || isGibberish(name) || BLOCKED_EMAILS.has(normalizeEmail(email))) { return NextResponse.json({ ok: true }); }
+  if (isGibberish(message) || isGibberish(name) || BLOCKED_EMAILS.has(normalizeEmail(email)) || isAdSpam(name, [message, name, email].join(' '))) { return NextResponse.json({ ok: true }); }
     if (honeypot) return NextResponse.json({ ok: true })
     if (!elapsed || elapsed < 3000) return NextResponse.json({ error: 'Zu schnell' }, { status: 400 })
     if (!name || name.length > 80) return NextResponse.json({ error: 'Ungültiger Name' }, { status: 400 })
@@ -81,4 +81,15 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 })
   }
+}
+
+// Werbe-Spam über Kontaktformulare (z. B. "Tan-Through-Bikinis", Dez. 2026):
+// Name ohne einen einzigen Buchstaben (z. B. "999999999") oder ein Link im Text.
+// Funktionsdeklaration am Dateiende ist gehoistet und überall nutzbar.
+function isAdSpam(name: any, text: any): boolean {
+  const n = String(name || '').trim();
+  if (n && !/\p{L}/u.test(n)) return true;
+  const t = String(text || '').toLowerCase();
+  if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(store|shop|online|site|xyz|top|click|link)\b/.test(t)) return true;
+  return ['tanthroughswim.store', 'keemail.me'].some(d => t.includes(d));
 }
